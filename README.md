@@ -1,6 +1,6 @@
-# tg-poll-tagbot
+# Telegram Poll Mention Bot
 
-Бот, который по команде тегает участников группового чата.
+Бот для групповых чатов Telegram. Ответьте командой на опрос, чтобы упомянуть тех, кто ещё не проголосовал. Администратор также может упомянуть всю группу. Участники могут отключить упоминания для себя.
 
 **Команды** (слэш-командой или начиная с тега бота; регистр не важен, `teg`/`tag` — оба):
 
@@ -113,45 +113,9 @@ PROXY_PORT=10808
 Пусто → прямое подключение (на машинах, где Telegram доступен напрямую, напр.
 локально на Mac). Нужен пакет `python-socks` (уже в `requirements.txt`).
 
-### Как это развёрнуто сейчас (Yandex Cloud)
+### Развёртывание
 
-ВМ `tg-poll-tagbot` (ru-central1-b). Прямой MTProto из YC заблокирован, поэтому:
-
-- `xray` (systemd-сервис) держит SOCKS5 `127.0.0.1:10808` → VLESS+Reality на
-  не-РФ VPN-сервер; конфиг `/usr/local/etc/xray/config.json`.
-- `tg-poll-tagbot` (systemd, `After=xray.service`) запускает бота с `PROXY_*`
-  в `.env`. Оба сервиса `enabled` → автостарт после перезагрузки.
-
-Управление на ВМ:
-
-```bash
-systemctl status tg-poll-tagbot xray
-sudo journalctl -u tg-poll-tagbot -f      # логи бота
-sudo systemctl restart tg-poll-tagbot
-```
-
-### Watchdog: автопочинка тоннеля
-
-`deploy/xray_watchdog.py` → на ВМ `/usr/local/bin/xray-watchdog`, запускается
-systemd-таймером каждые 5 минут. Что делает:
-
-1. проверяет, ходит ли трафик до Telegram через SOCKS;
-2. если нет — перебирает резервные ноды из
-   `/usr/local/etc/xray/fallback-nodes.txt` (root-only, по одной `vless://`
-   ссылке на строку), затем ноды из ссылки-подписки
-   (`/usr/local/etc/xray/subscription.url`, root-only),
-   переключает Xray на первую рабочую и перезапускает бота;
-3. пишет владельцу (`OWNER_ID` в `.env`) в Telegram — **через Bot API напрямую**,
-   без тоннеля, поэтому уведомление доходит даже когда VPN лежит. Если рабочих
-   нод нет — напоминает не чаще раза в час.
-
-```bash
-systemctl status xray-watchdog.timer
-sudo journalctl -u xray-watchdog -n 50    # что делал watchdog
-sudo /usr/local/bin/xray-watchdog         # прогнать вручную
-```
-
-Смена VPN-подписки = заменить ссылку в `/usr/local/etc/xray/subscription.url`.
+В [deploy/](deploy/) есть примеры для фонового запуска сервиса и проверки сетевого подключения. Настройте их под свою машину и используйте отдельное тестовое окружение для проверки.
 
 ## Использование
 
