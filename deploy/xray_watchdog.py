@@ -6,14 +6,15 @@ Watchdog тоннеля для tg-poll-tagbot.
 (Xray). Если нет — тянет свежий список серверов из ссылки-подписки, перебирает
 их, переключает Xray на первый рабочий и перезапускает бота.
 
-Владельцу пишет в Telegram через Bot API НАПРЯМУЮ (api.telegram.org с YC-ВМ
-доступен без тоннеля) — поэтому уведомление дойдёт, даже когда тоннель мёртв.
+Для уведомлений владельца использует Bot API. Адреса и путь к настройкам
+сервиса задаются в окружении развёртывания.
 
 Запускается от root по systemd-таймеру. Ничего не делает, пока тоннель живой.
 """
 
 import base64
 import binascii
+import ipaddress
 import json
 import os
 import subprocess
@@ -21,15 +22,16 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 XRAY_CONFIG = "/usr/local/etc/xray/config.json"
 SUB_URL_FILE = "/usr/local/etc/xray/subscription.url"   # root-only, 0600
 FALLBACK_NODES_FILE = "/usr/local/etc/xray/fallback-nodes.txt"  # root-only, 0600
 STATE_FILE = "/var/lib/tg-poll-tagbot-watchdog.json"
-BOT_ENV = "/home/example/telegram-poll-mention-bot/.env"
+BOT_ENV = Path(os.environ.get("WATCHDOG_BOT_ENV", Path(__file__).resolve().parents[1] / ".env"))
 SOCKS = "127.0.0.1:10808"
 PROBE_URL = "https://api.telegram.org/"
-BOTAPI_IP = "149.154.167.220"  # DNS отдаёт заблокированный адрес, этот доступен с YC
+BOTAPI_IP = os.environ.get("WATCHDOG_BOTAPI_IPV4", "").strip()
 ALERT_COOLDOWN = 3600          # не чаще раза в час напоминать о поломке
 CHECK_TIMEOUT = 12
 
@@ -202,7 +204,7 @@ def fetch_subscription():
     except FileNotFoundError:
         pass
     except Exception as exc:
-        log(f"не смог скачать подписку: {exc}")
+        log(f"не смог скачать подписку ({type(exc).__name__})")
 
     # Частная копия рабочих нод на ВМ: без секретов в Git и без зависимости от
     # доступности URL подписки. Пробуем её также при устаревшей подписке.
@@ -251,13 +253,16 @@ def notify(text):
         return
     if not token or not owner:
         return
-    # Пробуем по очереди: через тоннель (если жив), затем напрямую с пиннингом на
-    # доступный IP Bot API (DNS отдаёт заблокированный адрес), затем как есть.
-    for transport in (
-        ["--socks5-hostname", SOCKS],
-        ["--resolve", f"api.telegram.org:443:{BOTAPI_IP}"],
-        [],
-    ):
+    transports = [["--socks5-hostname", SOCKS]]
+    if BOTAPI_IP:
+        try:
+            ip = ipaddress.IPv4Address(BOTAPI_IP)
+        except ipaddress.AddressValueError:
+            log("WATCHDOG_BOTAPI_IPV4 должен содержать один IPv4-адрес")
+        else:
+            transports.append(["--resolve", f"api.telegram.org:443:{ip}"])
+    transports.append([])
+    for transport in transports:
         try:
             res = subprocess.run(
                 ["curl", "-4", "-sS", "-m", "15", *transport,

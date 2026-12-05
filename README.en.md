@@ -139,3 +139,5 @@ The pure-function tests in `tests/` cover configuration and proxy parsing, sessi
 ## Security
 
 Keep `.env` and `.user_session` out of commits. Both are already listed in `.gitignore`. The session string grants full access to your Telegram account. Revoke it under **Telegram → Settings → Devices**.
+
+When installing the watchdog outside the checkout, set `WATCHDOG_BOT_ENV` to the local `.env` path in the systemd environment. Bot API uses normal DNS resolution by default. An optional deployment-specific IPv4 override may be set locally with `WATCHDOG_BOTAPI_IPV4`.
