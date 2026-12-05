@@ -1,5 +1,7 @@
 # Telegram Poll Mention Bot
 
+**Русский** · [English](README.en.md)
+
 Бот для групповых чатов Telegram. Ответьте командой на опрос, чтобы упомянуть тех, кто ещё не проголосовал. Администратор также может упомянуть всю группу. Участники могут отключить упоминания для себя.
 
 **Команды** (слэш-командой или начиная с тега бота; регистр не важен, `teg`/`tag` — оба):
@@ -53,7 +55,7 @@ Telegram → Настройки → Устройства → завершить 
 ## Установка
 
 ```bash
-cd tg-poll-tagbot
+cd telegram-poll-mention-bot
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 cp .env.example .env
